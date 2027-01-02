@@ -1,0 +1,65 @@
+x-wp-env: &wp-env
+  WORDPRESS_DB_HOST: db
+  WORDPRESS_DB_NAME: wordpress
+  WORDPRESS_DB_USER: wordpress
+  WORDPRESS_DB_PASSWORD: ${DB_PASSWORD}
+  S3_BUCKET: ${S3_BUCKET}
+  S3_REGION: ${AWS_REGION}
+  S3_KEY: ${S3_KEY:-}
+  S3_SECRET: ${S3_SECRET:-}
+  WORDPRESS_CONFIG_EXTRA: |
+    require_once '/opt/s3/vendor/autoload.php';
+    define('S3_UPLOADS_BUCKET', getenv('S3_BUCKET'));
+    define('S3_UPLOADS_REGION', getenv('S3_REGION'));
+    if (getenv('S3_KEY')) {
+        define('S3_UPLOADS_KEY', getenv('S3_KEY'));
+        define('S3_UPLOADS_SECRET', getenv('S3_SECRET'));
+    } else {
+        define('S3_UPLOADS_USE_INSTANCE_PROFILE', true);
+    }
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: wordpress
+      MYSQL_USER: wordpress
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u wordpress -p$$MYSQL_PASSWORD"]
+      interval: 5s
+      retries: 30
+
+  wordpress:
+    build:
+      context: .
+      target: web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    environment: *wp-env
+    volumes:
+      - wp_data:/var/www/html
+
+  wpcli:
+    build:
+      context: .
+      target: cli
+    profiles: ["tools"]
+    user: "33:33"
+    depends_on:
+      - wordpress
+    environment: *wp-env
+    volumes:
+      - wp_data:/var/www/html
+
+volumes:
+  db_data:
+  wp_data:
