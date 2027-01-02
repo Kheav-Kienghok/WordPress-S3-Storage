@@ -3,7 +3,7 @@ WORKDIR /app
 RUN composer init -n --name=local/wp-s3 \
  && composer config allow-plugins.composer/installers true \
  && composer config --json extra.installer-paths '{"plugins/{$name}/":["type:wordpress-plugin"]}' \
- && composer require humanmade/s3-uploads:^3.0 --no-dev --ignore-platform-reqs
+ && composer require composer/installers humanmade/s3-uploads:^3.0 --update-no-dev --ignore-platform-reqs
 
 FROM wordpress:php8.3-apache AS web
 COPY --from=deps /app/vendor /opt/s3/vendor
